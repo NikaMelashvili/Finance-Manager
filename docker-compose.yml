@@ -1,59 +1,62 @@
-version: '3.8'
+name: finance-manager
+
 services:
   mysql:
-    image: mysql:8
-    restart: always
-    env_file:
-      - ./env/mysql.env
-    ports:
-      - '3306:3306'
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env (see .env.example)}
+      MYSQL_DATABASE: bank_data
+      MYSQL_USER: finance
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env (see .env.example)}
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./bankBackend/src/main/resources/data.sql:/docker-entrypoint-initdb.d/data.sql
-    networks:
-      - app-network
+    ports:
+      # Bound to localhost only, so you can run the backend outside Docker during development.
+      - '127.0.0.1:3306:3306'
     healthcheck:
-      test: ['CMD-SHELL', 'mysqladmin ping -h localhost -uroot -p123']
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -u finance -p"$$MYSQL_PASSWORD" --silent']
       interval: 5s
       timeout: 5s
-      retries: 10
-
-  bank-backend:
-    build: ./bankBackend
-    container_name: bank-backend
-    env_file:
-      - ./env/backend.env
-    ports:
-      - '8080:8080'
-    depends_on:
-      mysql:
-        condition: service_healthy
-    networks:
-      - app-network
+      retries: 20
 
   finance-model:
     build: ./financeModel
-    container_name: finance-model
+    restart: unless-stopped
     ports:
-      - '5001:5000'
+      - '127.0.0.1:5001:5000'
+    healthcheck:
+      test: ['CMD', 'python', '-c', 'import urllib.request; urllib.request.urlopen("http://localhost:5000/health")']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  bank-backend:
+    build: ./bankBackend
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/bank_data?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: finance
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (openssl rand -base64 32)}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      MODEL_URL: http://finance-model:5000
+    ports:
+      # API docs at http://localhost:8080/swagger-ui.html
+      - '127.0.0.1:8080:8080'
     depends_on:
-      - bank-backend
-    networks:
-      - app-network
+      mysql:
+        condition: service_healthy
+      finance-model:
+        condition: service_healthy
 
   bank-frontend:
     build: ./bankFrontend
-    container_name: bank-frontend
+    restart: unless-stopped
     ports:
-      - '3000:80'
+      - '${APP_PORT:-3000}:80'
     depends_on:
       - bank-backend
-    networks:
-      - app-network
-
-networks:
-  app-network:
-    driver: bridge
 
 volumes:
   mysql-data:

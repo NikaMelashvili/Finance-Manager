@@ -2,14 +2,13 @@ package com.melashvili.bank_backend;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 @SpringBootApplication
-@EnableJpaRepositories(basePackages = "com.melashvili.bank_backend.repositories")
+@ConfigurationPropertiesScan
 public class BankBackendApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(BankBackendApplication.class, args);
     }
-
 }

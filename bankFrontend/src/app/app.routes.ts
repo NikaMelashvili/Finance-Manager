@@ -1,16 +1,35 @@
-import {Routes} from '@angular/router';
-import {LandingPageComponent} from './components/landing-page/landing-page.component';
-import {SignUpComponent} from './components/sign-up/sign-up.component';
-import {LoginComponent} from './components/login/login.component';
-import {ProfileComponent} from './components/profile/profile.component';
-import {UserDataComponent} from "./components/user-data/user-data.component";
+import { Routes } from '@angular/router';
+import { authGuard, guestGuard } from './core/auth.guard';
 
 export const routes: Routes = [
-  { path: 'user-data', component: UserDataComponent },
-  { path: 'signup', component: SignUpComponent },
-  { path: 'login', component: LoginComponent },
-  { path: 'profile', component: ProfileComponent },
-  { path: 'landing-page', component: LandingPageComponent },
-  { path: '', redirectTo: 'landing-page', pathMatch: 'full' },
-  { path: '**', redirectTo: 'landing-page', pathMatch: 'full' },
+  {
+    path: '',
+    title: 'Finance Manager',
+    loadComponent: () => import('./pages/home/home').then((m) => m.Home),
+  },
+  {
+    path: 'login',
+    title: 'Log in · Finance Manager',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./pages/login/login').then((m) => m.Login),
+  },
+  {
+    path: 'signup',
+    title: 'Sign up · Finance Manager',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./pages/signup/signup').then((m) => m.Signup),
+  },
+  {
+    path: 'dashboard',
+    title: 'Dashboard · Finance Manager',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.Dashboard),
+  },
+  {
+    path: 'records',
+    title: 'Monthly records · Finance Manager',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/records/records').then((m) => m.Records),
+  },
+  { path: '**', redirectTo: '' },
 ];

@@ -1,16 +1,33 @@
-* {
-  margin: 0;
-  padding: 0;
-  font-family: "Rethink Sans", sans-serif;
+:root {
+  --bs-font-sans-serif: 'Rethink Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --bs-body-bg: #f5f7fa;
+  --bs-primary: #257de0;
+  --bs-primary-rgb: 37, 125, 224;
+  --bs-link-color-rgb: 37, 125, 224;
+  --fm-card-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
 }
 
-.btn-auth-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100%;
+.btn-primary {
+  --bs-btn-bg: #257de0;
+  --bs-btn-border-color: #257de0;
+  --bs-btn-hover-bg: #1c69c2;
+  --bs-btn-hover-border-color: #1c69c2;
+  --bs-btn-active-bg: #1859a6;
+  --bs-btn-disabled-bg: #257de0;
+  --bs-btn-disabled-border-color: #257de0;
 }
 
-.btn-auth {
-  margin: 0;
+.card {
+  border: 1px solid #e6e9ef;
+  border-radius: 0.75rem;
+  box-shadow: var(--fm-card-shadow);
+}
+
+.page-title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.text-tabular {
+  font-variant-numeric: tabular-nums;
 }

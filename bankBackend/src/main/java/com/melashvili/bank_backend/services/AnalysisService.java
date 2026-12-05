@@ -1,145 +1,62 @@
 package com.melashvili.bank_backend.services;
 
-import com.melashvili.bank_backend.model.dto.request.AnalysisRequest;
-import com.melashvili.bank_backend.model.dto.response.AnalysisResponse;
-import com.melashvili.bank_backend.model.dto.response.ModelResponse;
-import com.melashvili.bank_backend.model.entities.Analysis;
+import com.melashvili.bank_backend.client.ModelClient;
+import com.melashvili.bank_backend.client.ModelFeatures;
+import com.melashvili.bank_backend.exception.ApiException;
+import com.melashvili.bank_backend.model.dto.AnalysisResponse;
+import com.melashvili.bank_backend.model.entities.AnalysisResult;
 import com.melashvili.bank_backend.model.entities.FinancialData;
-import com.melashvili.bank_backend.model.entities.User;
-import com.melashvili.bank_backend.model.mapper.FinanceMapper;
-import com.melashvili.bank_backend.repositories.AnalysisRepository;
+import com.melashvili.bank_backend.repositories.AnalysisResultRepository;
+import com.melashvili.bank_backend.repositories.FinancialDataRepository;
 import com.melashvili.bank_backend.repositories.UserRepository;
-import jakarta.transaction.Transactional;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 @Service
+@RequiredArgsConstructor
 public class AnalysisService {
 
-    @Value("${model.api}")
-    private String modelApi;
+    private final FinancialDataRepository financialDataRepository;
+    private final AnalysisResultRepository analysisResultRepository;
+    private final UserRepository userRepository;
+    private final ModelClient modelClient;
 
-    private UserRepository userRepository;
-
-    private AnalysisRepository analysisRepository;
-
-    private int numberOfFinancialData;
-
-    @Autowired
-    public void setUserRepository(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
-
-    @Autowired
-    public void setAnalysisRepository(AnalysisRepository analysisRepository) {
-        this.analysisRepository = analysisRepository;
-    }
-
-    public AnalysisResponse dataAnalysis(String email) {
-        AnalysisResponse analysisResponse = new AnalysisResponse();
-
-        List<AnalysisRequest> requests = buildAnalysisRequests(email);
-
-        Double mds = callModel(requests);
-
-        String message = "Based on your previous " + numberOfFinancialData + " month Financial Data your average monthly discretionary amount is " + mds + " GEL";
-        analysisResponse.setPdi(mds.toString());
-        analysisResponse.setMessage(message);
-
-        saveAnalysis(analysisResponse, email);
-
-        return analysisResponse;
-    }
-
-    @Transactional(rollbackOn = Throwable.class)
-    protected void saveAnalysis(AnalysisResponse analysisResponse, String email) {
-        Analysis analysis = new Analysis();
-        analysis.setPdi(analysisResponse.getPdi());
-        analysis.setMessage(analysisResponse.getMessage());
-
-        analysisRepository.save(analysis);
-
-        User user = userRepository.findByEmail(email);
-        user.setAnalysis(analysis);
-
-        userRepository.save(user);
-    }
-
-    private List<AnalysisRequest> buildAnalysisRequests(String email) {
-        User user = userRepository.findByEmail(email);
-        List<FinancialData> userFinancialData = user.getFinancialDataList();
-
-        if (userFinancialData.isEmpty()) {
-            throw new RuntimeException("No financial data found for user");
+    /**
+     * Asks the model for a sustainable discretionary budget for each of the user's
+     * last 12 months and stores the average. Deliberately not one transaction:
+     * the HTTP call to the model should not hold a database connection open.
+     */
+    public AnalysisResponse analyse(Long userId) {
+        List<FinancialData> records = financialDataRepository.findTop12ByUserIdOrderByRecordMonthDescIdDesc(userId);
+        if (records.isEmpty()) {
+            throw ApiException.badRequest("Add at least one month of financial data before running an analysis.");
         }
 
-        return userFinancialData.stream()
-                .map(FinanceMapper::mapToRequest)
-                .toList();
+        List<Double> predictions = modelClient.predict(records.stream().map(ModelFeatures::from).toList());
+
+        double recommended = round(average(predictions));
+        double actual = round(average(records.stream().map(FinancialData::getMonthlyDiscretionary).toList()));
+
+        AnalysisResult result = analysisResultRepository.save(
+                new AnalysisResult(userRepository.getReferenceById(userId), recommended, actual, records.size()));
+        return AnalysisResponse.from(result);
     }
 
-    private Double callModel(List<AnalysisRequest> analysisRequests) {
-
-        List<Double> analysisResponses = new ArrayList<>();
-
-        double averageValue;
-
-        this.numberOfFinancialData = 0;
-
-        if (analysisRequests.size() > 1) {
-            for (AnalysisRequest analysisRequest : analysisRequests) {
-                Double prediction = predictions(analysisRequest);
-                analysisResponses.add(prediction);
-                this.numberOfFinancialData++;
-            }
-        } else if (analysisRequests.size() == 1) {
-            Double prediction = predictions(analysisRequests.get(0));
-            analysisResponses.add(prediction);
-            this.numberOfFinancialData = 1;
-        } else {
-            throw new RuntimeException("No requests found in the list");
-        }
-
-        int size = analysisResponses.size();
-        if (size == 1) {
-            return analysisResponses.get(0);
-        } else {
-            Double tempValue = 0.0;
-
-            for (Double analysisResponse : analysisResponses) {
-                tempValue += analysisResponse;
-            }
-            averageValue = tempValue / size;
-        }
-
-        return averageValue;
+    @Transactional(readOnly = true)
+    public Optional<AnalysisResponse> latest(Long userId) {
+        return analysisResultRepository.findFirstByUserIdOrderByIdDesc(userId).map(AnalysisResponse::from);
     }
 
-    private Double predictions(AnalysisRequest analysisRequest) {
-        RestTemplate restTemplate = new RestTemplate();
-
-        HttpHeaders httpHeaders = new HttpHeaders();
-        httpHeaders.setContentType(MediaType.APPLICATION_JSON);
-
-        HttpEntity<AnalysisRequest> request = new HttpEntity<>(analysisRequest, httpHeaders);
-
-        ModelResponse response = restTemplate.exchange(
-                modelApi,
-                HttpMethod.POST,
-                request,
-                ModelResponse.class
-        ).getBody();
-
-        return response != null ? response.getPredicted_discretionary_income() : 0.0;
+    private static double average(List<Double> values) {
+        return values.stream().filter(Objects::nonNull).mapToDouble(Double::doubleValue).average().orElse(0);
     }
 
+    private static double round(double value) {
+        return Math.round(value * 100) / 100.0;
+    }
 }

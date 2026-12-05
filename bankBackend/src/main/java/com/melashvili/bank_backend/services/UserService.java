@@ -1,42 +1,27 @@
 package com.melashvili.bank_backend.services;
 
-import com.melashvili.bank_backend.model.dto.response.UserResponseDTO;
+import com.melashvili.bank_backend.exception.ApiException;
 import com.melashvili.bank_backend.model.entities.User;
 import com.melashvili.bank_backend.repositories.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class UserService {
 
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
 
-    @Autowired
-    public void setUserRepository(UserRepository userRepository) {
-        this.userRepository = userRepository;
+    public User getUser(Long id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> ApiException.notFound("User not found."));
     }
 
-    public UserResponseDTO getUser(Long id) {
-        User user = userRepository.getReferenceById(id);
-
-        UserResponseDTO userResponseDTO = new UserResponseDTO();
-
-        userResponseDTO.setId(user.getId());
-        userResponseDTO.setEmail(user.getEmail());
-        userResponseDTO.setPfp(user.getPfp());
-
-        return userResponseDTO;
-    }
-
-    public UserResponseDTO getUserByEmail(String email) {
-        User user = userRepository.findByEmail(email);
-
-        UserResponseDTO userResponseDTO = new UserResponseDTO();
-
-        userResponseDTO.setId(user.getId());
-        userResponseDTO.setEmail(user.getEmail());
-        userResponseDTO.setPfp(user.getPfp());
-
-        return userResponseDTO;
+    public Optional<byte[]> getProfilePicture(Long id) {
+        return Optional.ofNullable(getUser(id).getProfilePicture());
     }
 }

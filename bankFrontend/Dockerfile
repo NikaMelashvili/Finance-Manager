@@ -1,19 +1,13 @@
-# build stage
-FROM node:20-alpine AS build
+# ---- Build stage ----
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build -- --configuration production
+RUN npm run build
 
-# serve stage
+# ---- Serve stage ----
 FROM nginx:alpine
-
-RUN rm -rf /usr/share/nginx/html/*
-
-COPY --from=build /app/dist/tbcn/browser /usr/share/nginx/html
-
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-
+COPY --from=build /app/dist/finance-manager/browser /usr/share/nginx/html
 EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]

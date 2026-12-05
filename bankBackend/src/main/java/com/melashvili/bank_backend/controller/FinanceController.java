@@ -1,27 +1,46 @@
 package com.melashvili.bank_backend.controller;
 
-import com.melashvili.bank_backend.model.dto.response.FinanceDataResponse;
+import com.melashvili.bank_backend.model.dto.FinancialRecordRequest;
+import com.melashvili.bank_backend.model.dto.FinancialRecordResponse;
+import com.melashvili.bank_backend.security.AuthenticatedUser;
 import com.melashvili.bank_backend.services.FinanceService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/rest/finance")
+@RequestMapping("/api/finance")
+@RequiredArgsConstructor
 public class FinanceController {
 
-    private FinanceService financeService;
+    private final FinanceService financeService;
 
-    @Autowired
-    public void setFinanceService(FinanceService financeService) {
-        this.financeService = financeService;
+    @GetMapping
+    public List<FinancialRecordResponse> list(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return financeService.list(principal.id());
     }
 
-    @RequestMapping("/get")
-    public List<FinanceDataResponse> getFinanceData(@RequestParam("accountEmail") String email){
-        return financeService.getFinanceData(email);
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public FinancialRecordResponse create(@AuthenticationPrincipal AuthenticatedUser principal,
+                                          @Valid @RequestBody FinancialRecordRequest request) {
+        return financeService.create(principal.id(), request);
+    }
+
+    @PutMapping("/{id}")
+    public FinancialRecordResponse update(@AuthenticationPrincipal AuthenticatedUser principal,
+                                          @PathVariable Long id,
+                                          @Valid @RequestBody FinancialRecordRequest request) {
+        return financeService.update(principal.id(), id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
+        financeService.delete(principal.id(), id);
     }
 }

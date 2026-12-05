@@ -1,35 +1,30 @@
 package com.melashvili.bank_backend.config;
 
+import com.melashvili.bank_backend.security.AuthCookies;
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
-import org.springdoc.core.models.GroupedOpenApi;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class OpenApiConfig {
 
+    private static final String COOKIE_AUTH = "cookieAuth";
+
     @Bean
-    public OpenAPI customOpenAPI() {
+    public OpenAPI financeManagerOpenApi() {
         return new OpenAPI()
-                .info(new Info().title("Bank System")
+                .info(new Info()
+                        .title("Finance Manager API")
                         .version("1.0")
-                        .description("API documentation for TBC AI Assistant application"));
-    }
-
-    @Bean
-    public GroupedOpenApi publicApiServices() {
-        return GroupedOpenApi.builder()
-                .group("services")
-                .pathsToMatch("/rest/services/**")
-                .build();
-    }
-
-    @Bean
-    public GroupedOpenApi publicApiAuthentication() {
-        return GroupedOpenApi.builder()
-                .group("Authentication")
-                .pathsToMatch("/rest/authentication/**")
-                .build();
+                        .description("Track monthly finances and get an AI-estimated discretionary budget."))
+                .components(new Components().addSecuritySchemes(COOKIE_AUTH, new SecurityScheme()
+                        .type(SecurityScheme.Type.APIKEY)
+                        .in(SecurityScheme.In.COOKIE)
+                        .name(AuthCookies.NAME)))
+                .addSecurityItem(new SecurityRequirement().addList(COOKIE_AUTH));
     }
 }

@@ -1,2 +1,9 @@
-.idea
-__pycache__
+.idea/
+__pycache__/
+.pytest_cache/
+.venv/
+# Generated at build time by generate_data.py / train_model.py
+data/*.csv
+model/*.joblib
+model/*.pkl
+model/metrics.json

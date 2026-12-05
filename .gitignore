@@ -1,1 +1,8 @@
-env
+# Local configuration and secrets
+.env
+env/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
